@@ -48,3 +48,36 @@ mvn test-compile org.pitest:pitest-maven:mutationCoverage     # PIT (target/pit-
 ![PIT start](images/pit-start.png)
 
 **Ажиглалт:** Line coverage 100% боловч mutation coverage ердөө 27% (63-аас 17) байна — тестүүд код бүрийг *ажиллуулж* байгаа ч үр дүнг нь бараг *шалгахгүй* байна гэсэн үг. `assertNotNull`, `assertTrue(0 <= x <= 100)` маягийн сул assertion нь буруу утга буцаасан ч тэнцдэг тул 46 мутант амьд үлдсэн. Өөрөөр хэлбэл хамралт нь "аль мөр ажилласан"-ыг, mutation score нь "алдаа гарвал тест барих уу"-г хэмждэг.
+
+---
+
+## A. Амьд мутантуудын ангилал (Starter дээр 46 SURVIVED)
+
+PIT-ийн мөр бүрийн тайлан (улаан = SURVIVED, ногоон = KILLED):
+
+![PIT start detail](images/pit-start-detail.png)
+
+| Мөр | Мутаци (PIT-ийн тайлбар) | Тоо | Ангилал | Үндэслэл | Арга хэмжээ |
+|---|---|---|---|---|---|
+| 20 | changed conditional boundary (`score < 0` → `<= 0`, `score > 100` → `>= 100`) | 2 | Тест дутуу | 0 ба 100 оноо зөв дүн буцаах ёстой байтал мутант exception шиднэ — зан төлөв өөрчлөгддөг ч 0, 100-г тестлээгүй. | B2: `letterGrade(0)="F"`, `letterGrade(100)="A"` |
+| 23, 24, 25, 26 | changed conditional boundary (`>= 90/80/70/60` → `>`) | 4 | Тест дутуу | 90, 80, 70, 60 яг заагт дүн нэг шат буурна — зан төлөв өөрчлөгддөг ч заагийн утга тестлэгдээгүй. | B2: 90/89.99, 80/79.99, 70/69.99, 60/59.99 |
+| 23, 24, 25, 26 | removed conditional — replaced comparison check with true / with false | 8 | Тест дутуу (сул assertion) | Буруу үсгэн дүн буцаадаг ч `assertNotNull` ямар ч String-ийг зөвшөөрнө. | B1: `assertEquals("A", …)` гэх мэт яг утга |
+| 23–27 | replaced return value with "" for `letterGrade` | 5 | Тест дутуу (сул assertion) | `""` нь null биш тул `assertNotNull` тэнцэнэ, гэхдээ спецификацид "A".."F" байх ёстой. | B1: яг үсгэн дүнгийн assertEquals |
+| 36 | Changed switch default to be first case | 1 | Тест дутуу (сул assertion) | Голчийн утга өөрчлөгдөнө, гэвч `0 ≤ g ≤ 4` муж шалгалт үүнийг барихгүй. | B1: `gpa({40}) == 0.0` яг утга |
+| 38, 40 | Replaced double addition with subtraction (`total += 3`, `total += 1`) | 2 | Тест дутуу (сул assertion) | B, D дүн хасах утга өгч голч өөрчлөгдөнө, гэвч муж шалгалт тэнцэнэ (жишээ нь (4−3)/2 = 0.5 ∈ [0,4]). | B1: `gpa({95,85}) == 3.5`, `gpa({75,65}) == 1.5` |
+| 44 | replaced double return with 0.0d for `gpa` | 1 | Тест дутуу (сул assertion) | 0.0 нь [0,4] мужид багтдаг тул барихгүй. | B1: яг голчийн assertEquals |
+| 48 | changed conditional boundary (`gpa < 0` → `<= 0`, `credits < 0` → `<= 0`) | 2 | Тест дутуу | gpa = 0 эсвэл credits = 0 хүчинтэй оролт байтал мутант exception шиднэ; эдгээр хязгаарыг тестлээгүй. | B2: `scholarship(0.0, 0, false) = 0`, `scholarship(3.0, 0, false) = 50` |
+| 48 | removed conditional — replaced comparison check with true | 1 | Тест дутуу | Оролтын шалгалтын нэг нөхцөл унтарч хязгаараас гадуурх утга (сөрөг gpa) exception шидэхгүй болно; сөрөг gpa-гийн тест байгаагүй. | B2: `scholarship(-0.01, 10)` шиднэ |
+| 51 | removed conditional — replaced equality check with true / with false (`hasViolation`) | 2 | Тест дутуу (сул assertion) | "Үргэлж 0" эсвэл "зөрчлийг үл тоох" болж өөрчлөгдөнө, гэвч 0..100 муж шалгалт хоёуланг нь зөвшөөрнө. | B1: `scholarship(4.0, 20, true) == 0` + `scholarship(3.9,16,false) == 100` |
+| 52 | changed conditional boundary (`gpa >= 3.8` → `>`, `credits >= 15` → `>`) | 2 | Тест дутуу | 3.8/15 яг заагт 100 биш 70 буцаана — заагийн тест байхгүй. | B2: (3.8,15)=100, (3.79,15)=70, (3.8,14)=70 |
+| 52 | removed conditional — replaced comparison check with true (×2) / with false (×2) | 4 | Тест дутуу | `&&`-ийн нэг талыг тогтмол болгоход өөр хувь буцаана; "нэг нөхцөл л үнэн" хослол тестлэгдээгүй, assertion сул. | B1 + B2: (3.5,16)=70, (3.9,13)=70 |
+| 52 | replaced int return with 0 for `scholarship` | 1 | Тест дутуу (сул assertion) | 100-ийн оронд 0 буцаах нь 0..100 мужид багтана. | B1: `assertEquals(100, …)` |
+| 53 | changed conditional boundary (`gpa >= 3.4` → `>`, `credits >= 12` → `>`) | 2 | Тест дутуу | 3.4/12 заагт 70 биш 50 буцаана. | B2: (3.4,12)=70, (3.39,12)=50, (3.4,11)=50 |
+| 53 | removed conditional — replaced comparison check with true (×2) / with false (×2) | 4 | Тест дутуу | `&&`-ийн нэг тал тогтмол болж 70/50 солигдоно; хослол тестлэгдээгүй. | B1 + B2: (3.1,13)=50, (3.5,5)=50 |
+| 53 | replaced int return with 0 | 1 | Тест дутуу (сул assertion) | 70-ийн оронд 0 нь мужид багтана. | B1: `assertEquals(70, …)` |
+| 54 | changed conditional boundary (`gpa >= 3.0` → `>`) | 1 | Тест дутуу | gpa = 3.0 үед 50 биш 0 буцаана. | B2: (3.0,0)=50, (2.99,20)=0 |
+| 54 | removed conditional — replaced comparison check with true / with false | 2 | Тест дутуу (сул assertion) | 50/0 солигдоно, муж шалгалт барихгүй. | B1: яг хувийн assertEquals |
+| 54 | replaced int return with 0 | 1 | Тест дутуу (сул assertion) | 50-ийн оронд 0 нь мужид багтана. | B1: `assertEquals(50, …)` |
+| | **Нийт** | **46** | **46 тест дутуу, 0 equivalent** | | |
+
+**Equivalent мутант:** Энэ 63 мутантаас нэг нь ч equivalent биш — бүгдийг нь доорх B хэсгийн тестээр алж чадсан нь (63/63) үүнийг баталж байна. Жишээ нь 36-р мөрийн `switch` мутантыг эхэндээ equivalent гэж сэжиглэж болох байсан ч `gpa({40}) == 0.0` гэсэн яг утгын шалгалт түүнийг алсан.
