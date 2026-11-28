@@ -1,10 +1,10 @@
 # Лаб 11: Mutation testing — PIT-ээр тестийн чанараа хэмжих
 
 - **Овог нэр:** Э.Номинзул
-- **Оюутны код:** `<ОЮУТНЫ_КОД>`
+- **Оюутны код:** B242270082
 - **Хичээл:** F.CSA313 — Программ хангамжийн чанарын баталгаа ба тест (2026)
 
-### Орчин (бүтэн гаралт: [`results/env.txt`](results/env.txt))
+### Орчин (бүтэн гаралт: [`result/env.txt`](results/env.txt))
 
 ```
 $ java -version
@@ -21,8 +21,8 @@ OS name: "windows 11", version: "10.0", arch: "amd64", family: "windows"
 ### Ажиллуулах
 
 ```bash
-mvn clean verify                                              # тест + JaCoCo (target/site/jacoco/index.html)
-mvn test-compile org.pitest:pitest-maven:mutationCoverage     # PIT (target/pit-reports/index.html)
+mvn clean verify                                              
+mvn test-compile org.pitest:pitest-maven:mutationCoverage     
 ```
 
 `src/main` доторх код Starter commit-оос хойш **өөрчлөгдөөгүй** — зөвхөн `src/test` засагдсан.
@@ -103,3 +103,88 @@ PIT-ийн мөр бүрийн тайлан (улаан = SURVIVED, ногоон
 ![PIT B1](images/pit-B1.png)
 
 B1-ийн дараа үлдсэн 18 мутант бүгд **зааг утга** (boundary) болон `&&`-ийн **нэг талыг** тогтмол болгосон мутантууд — оролт нь заагаас хол байсан тул яг утга шалгасан ч барихгүй.
+
+### B2 — Зааг утгын тестүүд нэмсэн
+
+- `letterGrade`: 100, 90/89.99, 80/79.99, 70/69.99, 60/59.99, 0 + хүчинтэй мужийн яг гадна −0.01, 100.01
+- `gpa`: switch-ийн үсгэн дүн бүрийг дангаар (A=4, B=3, C=2, D=1, F=0), бүх дүн хамт (= 2.0), заагийн оноонууд, 101 оноо шиднэ
+- `scholarship`: 3.8/15 (100), 3.79/15 ба 3.8/14 (70), 3.4/12 (70), 3.39/12 ба 3.4/11 (50), 3.0 (50), 2.99 (0); оролтын хязгаар gpa 0 ба 4, credits 0; `&&`-ийн зөвхөн нэг тал үнэн 4 хослол; зөрчилтэй үед үргэлж 0; −0.01, 4.01, credits −1 шиднэ
+
+```
+>> Generated 63 mutations Killed 63 (100%)     (results/pit-B2.txt)
+>> Mutations with no coverage 0. Test strength 100%
+```
+
+### Хэмжилтийн явц
+
+| Хэмжилт | Тестийн тоо | Line coverage | Killed / Generated | Mutation coverage | Нотолгоо |
+|---|---|---|---|---|---|
+| Эхлэл (Starter) | 6 | 25/25 (100%) | 17 / 63 | **27%** | `results/pit-start.txt` |
+| B1 (яг утгын assertion) | 6 | 25/25 (100%) | 45 / 63 | **71%** | `results/pit-B1.txt` |
+| B2 (зааг утгууд) — эцсийн | 44 | 25/25 (100%) | 63 / 63 | **100%** | `results/pit-B2.txt` |
+
+Line coverage гурван хэмжилтэд **ижил 100%** байхад mutation coverage 27% → 71% → 100% болж өссөн.
+
+Эцсийн PIT тайлан:
+
+![PIT final](images/pit-final.png)
+
+Эцсийн JaCoCo: [`results/jacoco-final.csv`](results/jacoco-final.csv), [`results/mvn-verify-final.txt`](results/mvn-verify-final.txt) — Line 25/25, Branch **41/41** (эхэнд 38/41 байсан).
+
+![JaCoCo final](images/jacoco-final.png)
+
+---
+
+## C. Гараар нэг мутант — PIT-гүйгээр
+
+### Гар мутаци: `gpa >= 3.8` → `gpa > 3.8`
+
+`scholarship()`-ийн 52-р мөрийг гараар өөрчилж `mvn test` ажиллуулсан ([`results/mvn-test-manual-mutant.txt`](results/mvn-test-manual-mutant.txt)):
+
+```
+[ERROR] Tests run: 44, Failures: 1, Errors: 0, Skipped: 0
+[ERROR] mn.edu.must.sqat.ScholarshipCalculatorTest.scholarship_boundaries(double, int, int)[1] <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <100> but was: <70>
+[ERROR]   ScholarshipCalculatorTest.scholarship_boundaries:142 expected: <100> but was: <70>
+[INFO] BUILD FAILURE
+```
+
+- **Унасан тест:** `scholarship_boundaries[1]` — оролт `(3.8, 15, false)`, хүлээгдэж буй 100, мутант 70 буцаасан.
+- Starter-ийн тестүүд энэ мутантыг барихгүй байсан (3.9 ашигладаг, муж л шалгадаг), B2-ийн заагийн тест барьсан.
+- Дараа нь кодыг буцааж сэргээсэн — мутацитай код commit хийгдээгүй (`src/main` Starter-тай ижил).
+
+### Өөрийн зохиосон equivalent мутант: `scores.length == 0` → `scores.length <= 0`
+
+`gpa()`-ийн 31-р мөрийг `if (scores == null || scores.length <= 0)` болгож бүх 44 тестийг ажиллуулахад **бүгд тэнцсэн** ([`results/mvn-test-equivalent-mutant.txt`](results/mvn-test-equivalent-mutant.txt): `Tests run: 44, Failures: 0`). Java-д массивын урт хэзээ ч сөрөг байж чадахгүй тул `length <= 0` ба `length == 0` нь ямар ч оролтод яг ижил үр дүн өгнө. Зан төлөв огт өөрчлөгддөггүй тул ямар ч тест — хичнээн хүчтэй байсан ч — энэ мутантыг алж чадахгүй; иймээс үүнийг equivalent гэж үзэж mutation score-оос хасах нь зөв.
+
+---
+
+## Дүгнэлт
+
+Code coverage нь тестийн явцад кодын аль мөр, салаа *ажилласныг* хэмждэг бол mutation score нь кодонд алдаа оруулахад тестүүд үүнийг *барьж чадах эсэхийг* хэмждэг. Энэ лабд Line coverage эхнээсээ 100% байсан ч mutation score ердөө 27% байсан нь хамралт өндөр байх нь тест сайн гэсэн үг биш болохыг харуулсан. Ялгаа нь assertion-д байсан: `assertNotNull`, муж шалгасан `assertTrue` нь буруу утгыг ч зөвшөөрдөг тул 46 мутант амьд үлдсэн. Assertion-уудыг яг утгын болгоход (B1) score 71% болж, зааг утгын тестүүд нэмэхэд (B2) 100% хүрсэн — хамралт энэ бүх хугацаанд өөрчлөгдөөгүй. AI-гаар тест бичүүлэхэд AI ихэвчлэн "код ажилладаг эсэх"-ийг шалгадаг, хамралт өндөр боловч assertion нь сул эсвэл заагийн утгыг алгассан тест үүсгэх магадлалтай. Мөн AI кодын одоогийн зан төлөвийг "зөв" гэж үзэн тест бичдэг тул спецификацитай зөрчилдсөн алдааг ч батлах эрсдэлтэй. Тиймээс AI-ийн бичсэн тестийг хамралтаар бус mutation score-оор шалгаж, амьд үлдсэн мутант бүрийг тест дутуу эсвэл equivalent гэж ангилж байж л тестийн чанарт итгэж болно.
+
+---
+
+## Файлын бүтэц
+
+```
+.
+├── pom.xml                         # JUnit 5 + JaCoCo + PIT (STRONGER)
+├── src/main/.../ScholarshipCalculator.java       # өөрчлөгдөөгүй (Starter-тай ижил)
+├── src/test/.../ScholarshipCalculatorTest.java   # хүчтэй болгосон тестүүд (44)
+├── results/
+│   ├── env.txt                         # java -version, mvn -version
+│   ├── mvn-verify-start.txt            # Starter тестийн mvn clean verify
+│   ├── jacoco-start.csv                # Starter: Line 25/25, Branch 38/41
+│   ├── pit-start.txt                   # PIT эхлэл: 17/63 (27%)
+│   ├── pit-B1.txt                      # PIT B1-ийн дараа: 45/63 (71%)
+│   ├── pit-B2.txt                      # PIT эцсийн: 63/63 (100%)
+│   ├── mvn-verify-final.txt            # эцсийн тестийн mvn clean verify
+│   ├── jacoco-final.csv                # эцсийн: Line 25/25, Branch 41/41
+│   ├── mvn-test-manual-mutant.txt      # C: gpa > 3.8 гар мутаци (1 тест унав)
+│   └── mvn-test-equivalent-mutant.txt  # C: equivalent мутант (бүх тест тэнцэв)
+└── images/
+    ├── jacoco-start.png, pit-start.png, pit-start-detail.png
+    ├── pit-B1.png
+    └── pit-final.png, jacoco-final.png
+```
